@@ -166,6 +166,7 @@ set(SOURCES
     src/strings.c
     src/system.c
     src/wl_client/gamescope_reshade.c
+    src/viewlik_pose_shm.c
 )
 
 # Function to get the source file from a mapping

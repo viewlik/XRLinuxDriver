@@ -20,6 +20,7 @@
 #include "state.h"
 #include "strings.h"
 #include "system.h"
+#include "viewlik_pose_shm.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -57,6 +58,7 @@ bool glasses_calibrated=false;
 long int glasses_calibration_started_sec=0;
 bool force_quit=false;
 control_flags_type *control_flags;
+static viewlik_pose_shm_t *pose_shm = NULL;
 
 bool captured_reference_pose=false;
 imu_pose_type reference_pose;
@@ -238,6 +240,24 @@ void driver_handle_pose(imu_pose_type pose) {
 
             if (!velocities_set) {
                 euler_velocities = get_euler_velocities(&prev_unmodified_euler, pose.euler, device->imu_cycles_per_s);
+            }
+            if (pose_shm != NULL) {
+                viewlik_pose_shm_frame_t frame = {0};
+                frame.qw = pose.orientation.w;
+                frame.qx = pose.orientation.x;
+                frame.qy = pose.orientation.y;
+                frame.qz = pose.orientation.z;
+                frame.px = pose.position.x;
+                frame.py = pose.position.y;
+                frame.pz = pose.position.z;
+                frame.sample_timestamp_ms = pose.timestamp_ms;
+                uint32_t flags = 0;
+                if (pose.has_orientation) flags |= VIEWLIK_POSE_FLAG_HAS_ORIENTATION;
+                if (pose.has_position) flags |= VIEWLIK_POSE_FLAG_HAS_POSITION;
+                if (glasses_calibrated) flags |= VIEWLIK_POSE_FLAG_CALIBRATED;
+                if (pose.has_orientation && glasses_calibrated) flags |= VIEWLIK_POSE_FLAG_TRACKED;
+                frame.flags = flags;
+                viewlik_pose_shm_publish(pose_shm, &frame);
             }
             handle_imu_update(pose, euler_velocities, glasses_calibrated, ipc_values);
         } else if (config()->debug_device) log_debug("driver_handle_pose_event, received invalid quat\n");
@@ -745,6 +765,13 @@ int main(int argc, const char** argv) {
     control_flags->request_features = NULL;
 
     plugins.start();
+    pose_shm = viewlik_pose_shm_open(VIEWLIK_POSE_SHM_DEFAULT_PATH);
+    if (pose_shm != NULL) {
+        log_message("Viewlik pose SHM enabled at %s\n", VIEWLIK_POSE_SHM_DEFAULT_PATH);
+    } else {
+        log_error("Viewlik pose SHM unavailable at %s (OpenTrack UDP fallback still possible)\n",
+                  VIEWLIK_POSE_SHM_DEFAULT_PATH);
+    }
     write_state(state());
     set_on_device_change_callback(evaluate_block_on_device_ready);
     log_message("Starting up XR driver\n");
@@ -766,5 +793,7 @@ int main(int argc, const char** argv) {
     pthread_join(monitor_usb_devices_thread, NULL);
     pthread_join(device_thread, NULL);
 
+    viewlik_pose_shm_close(pose_shm);
+    pose_shm = NULL;
     return 0;
 }
