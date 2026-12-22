@@ -6,6 +6,10 @@
 
 [![Documentation Status](https://readthedocs.org/projects/xrlinuxdriver/badge/?version=latest)](https://xrlinuxdriver.readthedocs.io/en/latest/?badge=latest)
 
+## Viewlik fork addition: shared-memory pose
+
+This fork adds `viewlik_pose_shm_v1`, a single-writer / latest-wins shared-memory pose ring at `/dev/shm/viewlik/pose_v1.shm`. It is the low-latency IPC channel used by the viewlik client; OpenTrack UDP remains available. See [docs/viewlik-pose-shm-v1.md](docs/viewlik-pose-shm-v1.md). The addition is licensed GPL-3.0-only like the rest of this repository.
+
 ## What is this?
 
 This driver allows your Linux device (including Steam Deck) to automatically recognize supported XR glasses (see [Supported Devices](#supported-devices)) when they're plugged in, and convert the movements of the glasses into mouse movements and an external broadcast that games or any application can utilize.
